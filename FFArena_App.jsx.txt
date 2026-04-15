@@ -1,0 +1,560 @@
+import { useState, useRef } from "react";
+
+const ADMIN_PASS = "admin123";
+
+const initialTournaments = [
+  { id: 1, name: "INFERNO CUP", entry: 50, prize: 400, slots: 12, filled: 9, date: "APR 15", status: "open", map: "Bermuda", mode: "SQUAD", heat: "HOT" },
+  { id: 2, name: "LONE WOLF", entry: 30, prize: 200, slots: 8, filled: 8, date: "APR 13", status: "full", map: "Purgatory", mode: "SOLO", heat: "" },
+  { id: 3, name: "PRO LEAGUE S2", entry: 100, prize: 1200, slots: 16, filled: 4, date: "APR 20", status: "open", map: "Kalahari", mode: "SQUAD", heat: "MEGA" },
+  { id: 4, name: "MIDNIGHT MAYHEM", entry: 75, prize: 700, slots: 10, filled: 6, date: "APR 18", status: "open", map: "Alpine", mode: "DUO", heat: "" },
+];
+
+const initialLeaderboard = [
+  { rank: 1, name: "SnipeKing_FF", uid: "FF8821", wins: 12, kills: 87, earnings: 2400, tag: "LEGEND", av: "🦅" },
+  { rank: 2, name: "BloodRush99", uid: "FF4432", wins: 9, kills: 74, earnings: 1800, tag: "PRO", av: "🐯" },
+  { rank: 3, name: "GhostMode_X", uid: "FF9901", wins: 7, kills: 68, earnings: 1200, tag: "PRO", av: "🦁" },
+  { rank: 4, name: "RushMaster", uid: "FF3310", wins: 5, kills: 55, earnings: 800, tag: "ELITE", av: "🐺" },
+  { rank: 5, name: "SilentKiller", uid: "FF7723", wins: 3, kills: 42, earnings: 500, tag: "ELITE", av: "🦊" },
+  { rank: 6, name: "NightHawk_Z", uid: "FF5512", wins: 2, kills: 31, earnings: 300, tag: "ROOKIE", av: "🐉" },
+];
+
+const initialMatches = [
+  { id: 1, tournament: "INFERNO CUP", date: "APR 10, 2026", winner: "SnipeKing_FF", prize: 400, players: 12, kills: 8, map: "Bermuda" },
+  { id: 2, tournament: "LONE WOLF", date: "APR 08, 2026", winner: "BloodRush99", prize: 200, players: 8, kills: 11, map: "Purgatory" },
+  { id: 3, tournament: "ALPHA STRIKE", date: "APR 05, 2026", winner: "GhostMode_X", prize: 600, players: 16, kills: 7, map: "Kalahari" },
+];
+
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&family=Barlow:wght@300;400;500;600&family=Teko:wght@600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#06080c;--surface:#0c1118;--surface2:#111820;
+  --border:#1c2a38;--border2:#243344;
+  --gold:#c8922a;--gold2:#e8b84b;--gold3:#f5d078;--amber:#ff8c00;
+  --red:#e02040;--green:#22c55e;
+  --text:#dce8f0;--muted:#4a6278;--muted2:#6a8298;
+  --font-display:'Teko',sans-serif;--font-head:'Barlow Condensed',sans-serif;--font-body:'Barlow',sans-serif;
+}
+.app{width:100%;height:100vh;background:var(--bg);color:var(--text);font-family:var(--font-body);display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bg-canvas{position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 60% 40% at 80% 10%,rgba(200,146,42,0.06) 0%,transparent 60%),radial-gradient(ellipse 50% 30% at 10% 90%,rgba(224,32,64,0.04) 0%,transparent 60%),radial-gradient(ellipse 100% 100% at 50% 50%,#080d14 0%,#06080c 100%)}
+.bg-grid{position:fixed;inset:0;pointer-events:none;z-index:0;background-image:linear-gradient(rgba(28,42,56,0.4) 1px,transparent 1px),linear-gradient(90deg,rgba(28,42,56,0.4) 1px,transparent 1px);background-size:40px 40px;mask-image:radial-gradient(ellipse 80% 80% at 50% 50%,black 30%,transparent 100%)}
+.header{position:relative;z-index:50;background:linear-gradient(180deg,rgba(8,12,18,0.98) 0%,rgba(8,12,18,0.9) 100%);border-bottom:1px solid var(--border2);padding:0 18px;flex-shrink:0}
+.header::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.header-inner{max-width:480px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:58px}
+.logo-wrap{display:flex;align-items:center;gap:10px}
+.logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--gold),var(--amber));clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;box-shadow:0 0 20px rgba(200,146,42,0.5)}
+.logo-text{font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:2px;background:linear-gradient(135deg,var(--gold3),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1}
+.logo-sub{font-family:var(--font-head);font-size:10px;letter-spacing:3px;color:var(--muted2);font-weight:400}
+.wallet-pill{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,rgba(200,146,42,0.12),rgba(200,146,42,0.06));border:1px solid rgba(200,146,42,0.35);border-radius:24px;padding:7px 14px;cursor:pointer;transition:all 0.25s}
+.wallet-pill:hover{border-color:var(--gold);box-shadow:0 0 20px rgba(200,146,42,0.2)}
+.wallet-dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.wallet-amt{font-family:var(--font-head);font-weight:700;font-size:15px;color:var(--gold2);letter-spacing:0.5px}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;z-index:1;padding:18px 16px 80px;scrollbar-width:thin;scrollbar-color:var(--border2) transparent;max-width:480px;width:100%;margin:0 auto}
+.scroll::-webkit-scrollbar{width:3px}
+.scroll::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.nav{position:relative;z-index:50;flex-shrink:0;background:linear-gradient(0deg,rgba(6,8,12,0.99),rgba(8,12,18,0.95));border-top:1px solid var(--border2);padding:10px 4px 14px}
+.nav::before{content:'';position:absolute;top:-1px;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(200,146,42,0.5),transparent)}
+.nav-inner{max-width:480px;margin:0 auto;display:flex;justify-content:space-around}
+.nav-btn{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;cursor:pointer;padding:6px 14px;border-radius:10px;transition:all 0.2s;color:var(--muted);font-family:var(--font-head);font-size:9px;letter-spacing:1.5px;font-weight:600;position:relative}
+.nav-btn.active{color:var(--gold2)}
+.nav-btn.active::before{content:'';position:absolute;top:-10px;left:50%;transform:translateX(-50%);width:30px;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:2px}
+.nav-icon{font-size:18px;line-height:1;transition:transform 0.2s}
+.nav-btn.active .nav-icon{transform:scale(1.15)}
+.sec-title{display:flex;align-items:center;gap:10px;margin-bottom:16px;font-family:var(--font-head);font-size:11px;font-weight:700;letter-spacing:3px;color:var(--gold);text-transform:uppercase}
+.sec-title::before{content:'';width:3px;height:14px;background:linear-gradient(180deg,var(--gold),var(--amber));border-radius:2px;flex-shrink:0}
+.sec-title::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--border2),transparent)}
+.hero{position:relative;border-radius:16px;overflow:hidden;margin-bottom:22px;padding:24px 20px;background:linear-gradient(135deg,#0e1620 0%,#0a1018 50%,#0e1420 100%);border:1px solid var(--border2)}
+.hero::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(200,146,42,0.08) 0%,transparent 50%,rgba(224,32,64,0.04) 100%);pointer-events:none}
+.hero-accent{position:absolute;top:0;right:0;width:180px;height:180px;background:radial-gradient(circle at 80% 20%,rgba(200,146,42,0.12),transparent 70%);pointer-events:none}
+.hero-tag{display:inline-flex;align-items:center;gap:6px;background:rgba(200,146,42,0.12);border:1px solid rgba(200,146,42,0.3);border-radius:20px;padding:4px 12px;margin-bottom:12px;font-family:var(--font-head);font-size:10px;font-weight:700;letter-spacing:2px;color:var(--gold2)}
+.hero-tag-dot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+.hero-title{font-family:var(--font-display);font-size:36px;font-weight:700;line-height:0.95;letter-spacing:2px;margin-bottom:6px;background:linear-gradient(135deg,var(--gold3) 0%,var(--gold2) 50%,var(--gold) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero-sub{font-size:13px;color:var(--muted2);margin-bottom:18px;font-weight:300;letter-spacing:0.3px}
+.hero-stats{display:flex;gap:0}
+.hero-stat{flex:1;text-align:center;padding:12px 8px;background:rgba(255,255,255,0.03);border:1px solid var(--border);position:relative}
+.hero-stat:first-child{border-radius:10px 0 0 10px}
+.hero-stat:last-child{border-radius:0 10px 10px 0}
+.hero-stat+.hero-stat{border-left:none}
+.hs-val{font-family:var(--font-display);font-size:26px;font-weight:700;color:var(--gold2);line-height:1}
+.hs-lbl{font-size:9px;letter-spacing:2px;color:var(--muted);margin-top:3px;font-family:var(--font-head);font-weight:600}
+.t-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-bottom:12px;overflow:hidden;transition:all 0.25s;position:relative}
+.t-card:hover{border-color:var(--border2);transform:translateY(-1px);box-shadow:0 8px 40px rgba(0,0,0,0.5)}
+.t-card-top{padding:16px 16px 0}
+.t-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.t-name{font-family:var(--font-display);font-size:22px;font-weight:700;letter-spacing:1px;color:#fff}
+.t-meta-row{display:flex;align-items:center;gap:6px;margin-top:2px;flex-wrap:wrap}
+.t-chip{font-family:var(--font-head);font-size:10px;font-weight:600;letter-spacing:1.5px;color:var(--muted2);background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:4px;padding:2px 8px}
+.status-badge{font-family:var(--font-head);font-size:10px;font-weight:700;letter-spacing:1.5px;padding:4px 10px;border-radius:20px;flex-shrink:0}
+.sb-open{background:rgba(34,197,94,0.12);color:var(--green);border:1px solid rgba(34,197,94,0.3)}
+.sb-full{background:rgba(224,32,64,0.12);color:var(--red);border:1px solid rgba(224,32,64,0.3)}
+.heat-tag{font-family:var(--font-head);font-size:9px;font-weight:700;letter-spacing:2px;padding:2px 8px;border-radius:3px}
+.ht-hot{background:rgba(255,140,0,0.2);color:var(--amber);border:1px solid rgba(255,140,0,0.4)}
+.ht-mega{background:rgba(200,146,42,0.2);color:var(--gold2);border:1px solid rgba(200,146,42,0.4)}
+.t-prize-row{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:linear-gradient(90deg,rgba(200,146,42,0.06),transparent);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.prize-amt{font-family:var(--font-display);font-size:30px;font-weight:700;color:var(--gold2);line-height:1}
+.prize-lbl{font-family:var(--font-head);font-size:9px;letter-spacing:2px;color:var(--muted);font-weight:600}
+.entry-box{text-align:right}
+.entry-val{font-family:var(--font-head);font-size:15px;font-weight:700;color:var(--text)}
+.entry-lbl{font-size:10px;color:var(--muted);letter-spacing:1px}
+.t-card-bottom{padding:12px 16px 14px}
+.slots-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.slots-txt{font-family:var(--font-head);font-size:11px;font-weight:600;letter-spacing:1px;color:var(--muted2)}
+.slots-count{font-family:var(--font-head);font-size:11px;font-weight:700;color:var(--text)}
+.bar-bg{height:3px;background:var(--border2);border-radius:2px;margin-bottom:12px;overflow:hidden}
+.bar-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--gold),var(--gold3));transition:width 0.5s ease;position:relative}
+.join-btn{width:100%;padding:13px;border:none;border-radius:10px;cursor:pointer;font-family:var(--font-head);font-size:13px;font-weight:700;letter-spacing:2.5px;background:linear-gradient(135deg,#b8821a,#d4a030,#c8922a);color:#06080c;transition:all 0.25s;position:relative;overflow:hidden;box-shadow:0 4px 20px rgba(200,146,42,0.3)}
+.join-btn:hover{transform:translateY(-1px);box-shadow:0 8px 30px rgba(200,146,42,0.45)}
+.join-btn:disabled{background:var(--surface2);color:var(--muted);box-shadow:none;cursor:not-allowed;transform:none}
+.lb-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:8px;display:flex;align-items:center;gap:14px;transition:all 0.2s;position:relative;overflow:hidden}
+.lb-card:hover{border-color:var(--border2)}
+.lb-card.r1{border-color:rgba(200,146,42,0.5);background:linear-gradient(135deg,rgba(200,146,42,0.06),var(--surface))}
+.lb-card.r1::before,.lb-card.r2::before,.lb-card.r3::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px}
+.lb-card.r1::before{background:linear-gradient(180deg,var(--gold3),var(--gold))}
+.lb-card.r2::before{background:linear-gradient(180deg,#e8e8e8,#aaa)}
+.lb-card.r3::before{background:linear-gradient(180deg,#d4a060,#a07040)}
+.lb-rank{font-family:var(--font-display);font-size:20px;font-weight:700;width:32px;text-align:center;flex-shrink:0}
+.rank-gold{color:var(--gold2)}.rank-silver{color:#ccc}.rank-bronze{color:#c08050}.rank-other{color:var(--muted);font-size:16px}
+.lb-avatar{width:40px;height:40px;border-radius:10px;flex-shrink:0;background:linear-gradient(135deg,var(--surface2),var(--border2));display:flex;align-items:center;justify-content:center;font-size:18px;border:1px solid var(--border2)}
+.lb-info{flex:1;min-width:0}
+.lb-name{font-family:var(--font-head);font-weight:700;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-uid{font-size:10px;color:var(--muted);letter-spacing:1px}
+.lb-tag{font-family:var(--font-head);font-size:9px;font-weight:700;letter-spacing:1.5px;padding:2px 7px;border-radius:3px;margin-left:6px}
+.tag-legend{background:rgba(200,146,42,0.2);color:var(--gold2)}.tag-pro{background:rgba(224,32,64,0.15);color:#ff6080}.tag-elite{background:rgba(100,150,255,0.15);color:#8ab4ff}.tag-rookie{background:rgba(100,200,100,0.1);color:#80cc80}
+.lb-nums{display:flex;gap:16px;flex-shrink:0}
+.lb-num{text-align:right}
+.lb-num-v{font-family:var(--font-head);font-weight:700;font-size:14px;color:var(--gold2)}
+.lb-num-l{font-size:9px;color:var(--muted);letter-spacing:1px}
+.match-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-bottom:10px;overflow:hidden;transition:all 0.2s}
+.match-card:hover{border-color:var(--border2)}
+.match-header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border)}
+.match-name{font-family:var(--font-display);font-size:18px;font-weight:700;letter-spacing:1px;color:#fff}
+.match-date{font-family:var(--font-head);font-size:10px;color:var(--muted);letter-spacing:1.5px}
+.match-winner-row{display:flex;align-items:center;gap:10px;padding:12px 16px;background:linear-gradient(90deg,rgba(34,197,94,0.06),transparent);border-bottom:1px solid var(--border)}
+.trophy-icon{font-size:20px}
+.winner-label{font-family:var(--font-head);font-size:10px;letter-spacing:2px;color:var(--muted);font-weight:600}
+.winner-name{font-family:var(--font-head);font-weight:700;font-size:15px;color:var(--green)}
+.match-stats{display:flex;padding:12px 16px;gap:0}
+.ms-item{flex:1;text-align:center;padding:6px 0}
+.ms-item+.ms-item{border-left:1px solid var(--border)}
+.ms-val{font-family:var(--font-head);font-weight:700;font-size:14px;color:var(--gold2)}
+.ms-lbl{font-size:9px;color:var(--muted);letter-spacing:1.5px;margin-top:2px;font-family:var(--font-head)}
+.ref-hero{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:14px;position:relative;overflow:hidden}
+.ref-hero::before{content:'';position:absolute;top:0;right:0;width:150px;height:150px;background:radial-gradient(circle,rgba(200,146,42,0.08),transparent 70%);pointer-events:none}
+.ref-title{font-family:var(--font-display);font-size:26px;font-weight:700;letter-spacing:1px;background:linear-gradient(135deg,var(--gold3),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:4px}
+.ref-desc{font-size:13px;color:var(--muted2);margin-bottom:16px;font-weight:300}
+.code-box{background:var(--bg);border:1px dashed rgba(200,146,42,0.4);border-radius:10px;padding:16px;text-align:center;margin-bottom:12px}
+.code-label{font-family:var(--font-head);font-size:9px;letter-spacing:3px;color:var(--muted);margin-bottom:6px;font-weight:600}
+.code-val{font-family:var(--font-display);font-size:28px;font-weight:700;letter-spacing:6px;color:var(--gold2)}
+.copy-btn{width:100%;padding:12px;border-radius:10px;cursor:pointer;background:transparent;border:1px solid rgba(200,146,42,0.4);font-family:var(--font-head);font-size:12px;font-weight:700;letter-spacing:2px;color:var(--gold2);transition:all 0.2s}
+.copy-btn:hover{background:rgba(200,146,42,0.1);border-color:var(--gold)}
+.ref-stats-row{display:flex;gap:8px;margin-top:12px}
+.rs-item{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center}
+.rs-v{font-family:var(--font-display);font-size:22px;font-weight:700;color:var(--gold2)}
+.rs-l{font-size:9px;color:var(--muted);letter-spacing:1.5px;margin-top:2px;font-family:var(--font-head)}
+.step-item{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.step-item:last-child{border-bottom:none}
+.step-num{width:24px;height:24px;border-radius:6px;flex-shrink:0;background:linear-gradient(135deg,rgba(200,146,42,0.2),rgba(200,146,42,0.1));border:1px solid rgba(200,146,42,0.3);display:flex;align-items:center;justify-content:center;font-family:var(--font-head);font-size:12px;font-weight:700;color:var(--gold2);margin-top:2px}
+.step-txt{font-size:13px;color:var(--muted2);line-height:1.5}
+.rule-block{background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.rule-block-title{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);font-family:var(--font-head);font-size:11px;font-weight:700;letter-spacing:2px;color:var(--gold2);text-transform:uppercase;background:linear-gradient(90deg,rgba(200,146,42,0.05),transparent)}
+.rule-item{display:flex;align-items:flex-start;gap:10px;padding:10px 16px;border-bottom:1px solid rgba(28,42,56,0.5);font-size:13px;color:var(--muted2);line-height:1.5}
+.rule-item:last-child{border-bottom:none}
+.rule-dot{width:4px;height:4px;border-radius:50%;background:var(--gold);margin-top:7px;flex-shrink:0}
+.admin-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
+.admin-card-title{font-family:var(--font-head);font-size:11px;font-weight:700;letter-spacing:2px;color:var(--gold);text-transform:uppercase;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.field-label{font-family:var(--font-head);font-size:9px;font-weight:700;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:5px;display:block}
+.field-input{width:100%;background:var(--bg);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;color:var(--text);font-family:var(--font-body);font-size:13px;outline:none;transition:border-color 0.2s;margin-bottom:10px}
+.field-input:focus{border-color:rgba(200,146,42,0.5)}
+.field-row{display:flex;gap:10px}
+.field-row .field-group{flex:1}
+.field-group{margin-bottom:0}
+.btn{padding:11px 20px;border-radius:8px;font-family:var(--font-head);font-size:12px;font-weight:700;letter-spacing:2px;cursor:pointer;border:none;transition:all 0.2s}
+.btn-gold{background:linear-gradient(135deg,#b8821a,#d4a030);color:#06080c;box-shadow:0 4px 16px rgba(200,146,42,0.3)}
+.btn-gold:hover{box-shadow:0 6px 24px rgba(200,146,42,0.45);transform:translateY(-1px)}
+.btn-ghost{background:transparent;border:1px solid var(--border2);color:var(--muted2)}
+.btn-ghost:hover{border-color:var(--gold);color:var(--gold)}
+.btn-danger{background:rgba(224,32,64,0.12);border:1px solid rgba(224,32,64,0.3);color:var(--red)}
+.btn-danger:hover{background:var(--red);color:#fff}
+.btn-full{width:100%;padding:13px}
+.overview-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.ov-item{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center}
+.ov-v{font-family:var(--font-display);font-size:24px;font-weight:700;color:var(--gold2);line-height:1}
+.ov-l{font-size:10px;color:var(--muted);letter-spacing:1.5px;margin-top:4px;font-family:var(--font-head)}
+.admin-table{width:100%;border-collapse:collapse;font-size:12px}
+.admin-table th{text-align:left;font-family:var(--font-head);font-size:9px;font-weight:700;letter-spacing:2px;color:var(--muted);padding:0 8px 10px;border-bottom:1px solid var(--border2)}
+.admin-table td{padding:10px 8px;border-bottom:1px solid rgba(28,42,56,0.5);color:var(--muted2);font-size:12px}
+.admin-table tr:last-child td{border-bottom:none}
+.overlay{position:fixed;inset:0;background:rgba(3,5,8,0.88);display:flex;align-items:center;justify-content:center;z-index:200;padding:20px;backdrop-filter:blur(4px)}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:18px;padding:24px;width:100%;max-width:380px;position:relative;overflow:hidden}
+.modal::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.modal-title{font-family:var(--font-display);font-size:22px;font-weight:700;letter-spacing:1px;color:var(--gold2);margin-bottom:18px}
+.modal-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+.modal-row:last-of-type{border-bottom:none;margin-bottom:12px}
+.modal-row-label{font-family:var(--font-head);font-size:12px;color:var(--muted2);letter-spacing:1px}
+.modal-row-val{font-family:var(--font-head);font-weight:700;font-size:14px;color:var(--text)}
+.modal-row-val.gold{color:var(--gold2);font-family:var(--font-display);font-size:18px}
+.modal-row-val.green{color:var(--green)}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+.modal-actions .btn{flex:1;padding:13px}
+.pay-grid{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.pay-item{display:flex;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:13px;cursor:pointer;transition:all 0.2s}
+.pay-item:hover,.pay-item.sel{border-color:rgba(200,146,42,0.5);background:rgba(200,146,42,0.04)}
+.pay-icon{font-size:22px;width:32px;text-align:center}
+.pay-name{font-family:var(--font-head);font-weight:700;font-size:13px;color:#fff;letter-spacing:0.5px}
+.pay-desc{font-size:11px;color:var(--muted);margin-top:1px}
+.pay-check{margin-left:auto;width:18px;height:18px;border-radius:50%;border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;transition:all 0.2s}
+.pay-item.sel .pay-check{border-color:var(--gold);background:var(--gold)}
+.amounts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.amt{padding:8px 16px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-family:var(--font-head);font-weight:700;font-size:14px;color:var(--text);cursor:pointer;transition:all 0.2s}
+.amt.sel{border-color:var(--gold);color:var(--gold2);background:rgba(200,146,42,0.08)}
+.warn-box{background:rgba(224,32,64,0.08);border:1px solid rgba(224,32,64,0.25);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#ff8090;display:flex;align-items:center;gap:8px}
+.toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#0a1e0a,#0c1a14);border:1px solid rgba(34,197,94,0.4);border-radius:10px;padding:10px 20px;font-family:var(--font-head);font-size:13px;font-weight:600;letter-spacing:0.5px;color:#4ddf88;z-index:300;white-space:nowrap;animation:toastanim 0.3s ease;box-shadow:0 8px 30px rgba(0,0,0,0.5)}
+@keyframes toastanim{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.lock-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:50vh;text-align:center}
+.lock-icon{font-size:48px;margin-bottom:16px;opacity:0.6}
+.lock-title{font-family:var(--font-display);font-size:28px;font-weight:700;letter-spacing:2px;color:var(--gold2);margin-bottom:4px}
+.lock-sub{font-size:13px;color:var(--muted);margin-bottom:24px}
+`;
+
+export default function App() {
+  const [tab, setTab] = useState("home");
+  const [wallet, setWallet] = useState(150);
+  const [tournaments, setTournaments] = useState(initialTournaments);
+  const [toast, setToast] = useState(null);
+  const [modal, setModal] = useState(null);
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [adminPass, setAdminPass] = useState("");
+  const [payMethod, setPayMethod] = useState("upi");
+  const [topupAmt, setTopupAmt] = useState(100);
+  const [newT, setNewT] = useState({ name:"",entry:"",prize:"",slots:"",date:"",map:"Bermuda",mode:"SQUAD" });
+  const refCode = useRef("FIRE"+Math.random().toString(36).substr(2,5).toUpperCase()).current;
+
+  const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(null),2800); };
+
+  const handleJoin = (t) => {
+    if (t.filled>=t.slots) return;
+    if (wallet<t.entry) return setModal({type:"topup",needed:t.entry});
+    setModal({type:"join",t});
+  };
+
+  const confirmJoin = () => {
+    const t = modal.t;
+    setWallet(w=>w-t.entry);
+    setTournaments(p=>p.map(x=>x.id===t.id?{...x,filled:x.filled+1,status:x.filled+1>=x.slots?"full":"open"}:x));
+    setModal(null);
+    showToast("✅ Joined! Room ID sent 30 min before match");
+  };
+
+  const createTournament = () => {
+    if (!newT.name||!newT.entry||!newT.prize||!newT.slots||!newT.date) return showToast("⚠️ Fill all fields");
+    setTournaments(p=>[{id:Date.now(),...newT,entry:+newT.entry,prize:+newT.prize,slots:+newT.slots,filled:0,status:"open",heat:""},...p]);
+    setNewT({name:"",entry:"",prize:"",slots:"",date:"",map:"Bermuda",mode:"SQUAD"});
+    showToast("✅ Tournament created!");
+  };
+
+  const nav = [
+    {id:"home",icon:"⚔️",label:"ARENA"},
+    {id:"leaderboard",icon:"🏆",label:"RANKS"},
+    {id:"matches",icon:"🎯",label:"HISTORY"},
+    {id:"referral",icon:"🔗",label:"REFER"},
+    {id:"about",icon:"📋",label:"RULES"},
+    {id:"admin",icon:"⚙️",label:"ADMIN"},
+  ];
+
+  const HomePage = () => (
+    <div>
+      <div className="hero">
+        <div className="hero-accent"/>
+        <div className="hero-tag"><span className="hero-tag-dot"/>LIVE TOURNAMENTS</div>
+        <div className="hero-title">FREE FIRE<br/>ARENA</div>
+        <div className="hero-sub">Pay entry. Dominate. Claim your prize.</div>
+        <div className="hero-stats">
+          <div className="hero-stat"><div className="hs-val">₹{tournaments.reduce((s,t)=>s+t.prize,0).toLocaleString()}</div><div className="hs-lbl">PRIZE POOL</div></div>
+          <div className="hero-stat"><div className="hs-val">{tournaments.filter(t=>t.status==="open").length}</div><div className="hs-lbl">OPEN</div></div>
+          <div className="hero-stat"><div className="hs-val">24/7</div><div className="hs-lbl">ACTIVE</div></div>
+        </div>
+      </div>
+      <div className="sec-title">Live Tournaments</div>
+      {tournaments.map(t=>{
+        const pct=(t.filled/t.slots)*100;
+        return (
+          <div className="t-card" key={t.id}>
+            <div className="t-card-top">
+              <div className="t-card-header">
+                <div>
+                  <div className="t-name">{t.name}</div>
+                  <div className="t-meta-row">
+                    <span className="t-chip">{t.map}</span>
+                    <span className="t-chip">{t.mode}</span>
+                    <span className="t-chip">{t.date}</span>
+                    {t.heat&&<span className={`heat-tag ht-${t.heat.toLowerCase()}`}>{t.heat}</span>}
+                  </div>
+                </div>
+                <span className={`status-badge sb-${t.status}`}>{t.status.toUpperCase()}</span>
+              </div>
+            </div>
+            <div className="t-prize-row">
+              <div><div className="prize-lbl">WINNER PRIZE</div><div className="prize-amt">₹{t.prize.toLocaleString()}</div></div>
+              <div className="entry-box"><div className="entry-val">₹{t.entry}</div><div className="entry-lbl">ENTRY FEE</div></div>
+            </div>
+            <div className="t-card-bottom">
+              <div className="slots-row"><span className="slots-txt">SLOTS FILLED</span><span className="slots-count">{t.filled}/{t.slots}</span></div>
+              <div className="bar-bg"><div className="bar-fill" style={{width:`${pct}%`}}/></div>
+              <button className="join-btn" disabled={t.status==="full"} onClick={()=>handleJoin(t)}>
+                {t.status==="full"?"TOURNAMENT FULL":`JOIN — PAY ₹${t.entry}`}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const LeaderboardPage = () => (
+    <div>
+      <div className="sec-title">Top Players</div>
+      {initialLeaderboard.map((p,i)=>{
+        const rc=i===0?"rank-gold":i===1?"rank-silver":i===2?"rank-bronze":"rank-other";
+        const cc=i===0?"r1":i===1?"r2":i===2?"r3":"";
+        const tc=p.tag==="LEGEND"?"tag-legend":p.tag==="PRO"?"tag-pro":p.tag==="ELITE"?"tag-elite":"tag-rookie";
+        return (
+          <div className={`lb-card ${cc}`} key={p.uid}>
+            <div className={`lb-rank ${rc}`}>#{p.rank}</div>
+            <div className="lb-avatar">{p.av}</div>
+            <div className="lb-info">
+              <div className="lb-name">{p.name}<span className={`lb-tag ${tc}`}>{p.tag}</span></div>
+              <div className="lb-uid">UID: {p.uid}</div>
+            </div>
+            <div className="lb-nums">
+              <div className="lb-num"><div className="lb-num-v">{p.wins}</div><div className="lb-num-l">WINS</div></div>
+              <div className="lb-num"><div className="lb-num-v">{p.kills}</div><div className="lb-num-l">KILLS</div></div>
+              <div className="lb-num"><div className="lb-num-v">₹{p.earnings}</div><div className="lb-num-l">EARNED</div></div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const MatchesPage = () => (
+    <div>
+      <div className="sec-title">Match History</div>
+      {initialMatches.map(m=>(
+        <div className="match-card" key={m.id}>
+          <div className="match-header">
+            <div className="match-name">{m.tournament}</div>
+            <div className="match-date">{m.date}</div>
+          </div>
+          <div className="match-winner-row">
+            <div className="trophy-icon">🏆</div>
+            <div><div className="winner-label">WINNER</div><div className="winner-name">{m.winner}</div></div>
+          </div>
+          <div className="match-stats">
+            <div className="ms-item"><div className="ms-val">₹{m.prize}</div><div className="ms-lbl">PRIZE</div></div>
+            <div className="ms-item"><div className="ms-val">{m.players}</div><div className="ms-lbl">PLAYERS</div></div>
+            <div className="ms-item"><div className="ms-val">{m.kills}</div><div className="ms-lbl">TOP KILLS</div></div>
+            <div className="ms-item"><div className="ms-val">{m.map}</div><div className="ms-lbl">MAP</div></div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  const ReferralPage = () => (
+    <div>
+      <div className="sec-title">Refer & Earn</div>
+      <div className="ref-hero">
+        <div className="ref-title">EARN ₹25<br/>PER FRIEND</div>
+        <div className="ref-desc">Share your code. Friend joins & plays. You earn instantly.</div>
+        <div className="code-box">
+          <div className="code-label">YOUR CODE</div>
+          <div className="code-val">{refCode}</div>
+        </div>
+        <button className="copy-btn" onClick={()=>{navigator.clipboard?.writeText(`Join FF Arena! Use code ${refCode} for ₹25 bonus.`);showToast("📋 Link copied!");}}>COPY REFERRAL LINK</button>
+        <div className="ref-stats-row">
+          <div className="rs-item"><div className="rs-v">5</div><div className="rs-l">REFERRED</div></div>
+          <div className="rs-item"><div className="rs-v">₹125</div><div className="rs-l">EARNED</div></div>
+          <div className="rs-item"><div className="rs-v">₹25</div><div className="rs-l">PER REFER</div></div>
+        </div>
+      </div>
+      <div className="sec-title">How It Works</div>
+      <div className="admin-card">
+        {["Share your unique referral link with friends","Friend signs up and adds ₹50+ to wallet","₹25 bonus instantly credited to your wallet","No limit — refer as many as you want!"].map((s,i)=>(
+          <div className="step-item" key={i}>
+            <div className="step-num">{i+1}</div>
+            <div className="step-txt">{s}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  const AboutPage = () => (
+    <div>
+      <div className="sec-title">Rules & Policies</div>
+      {[
+        {title:"⚔️  Fair Play Rules",rules:["No hacks, mods, emulators or cheat software allowed","Only registered UID may participate — no account sharing","All players must join room 15 minutes before match","Leaving early = automatic disqualification","Submit result screenshot within 10 minutes of match end"]},
+        {title:"💸  Payment & Prize Policy",rules:["Entry fees non-refundable once match begins","Prize credited to wallet within 24 hours","Minimum withdrawal is ₹100 via UPI or bank","Withdrawals processed within 48 working hours","Referral bonus must be used to enter matches"]},
+        {title:"🔒  Security Policy",rules:["All matches recorded and reviewed by admin","Cheaters permanently banned — no refund","Disputes must be raised within 1 hour of result","Admin decision is final in all disputes","Multi-device abuse results in permanent ban"]},
+        {title:"📞  Contact & Support",rules:["WhatsApp: +91 XXXXXXXXXX","Telegram: @FFArenaOfficial","Email: support@ffarena.app","Response time: within 2 hours (10AM–10PM IST)"]},
+      ].map(block=>(
+        <div className="rule-block" key={block.title}>
+          <div className="rule-block-title">{block.title}</div>
+          {block.rules.map((r,i)=><div className="rule-item" key={i}><div className="rule-dot"/>{r}</div>)}
+        </div>
+      ))}
+    </div>
+  );
+
+  const AdminPage = () => {
+    if (!adminUnlocked) return (
+      <div className="lock-screen">
+        <div className="lock-icon">🔐</div>
+        <div className="lock-title">ADMIN ACCESS</div>
+        <div className="lock-sub">Enter password to manage tournaments</div>
+        <div style={{width:"100%",maxWidth:300}}>
+          <input className="field-input" type="password" placeholder="Password" value={adminPass} onChange={e=>setAdminPass(e.target.value)} style={{marginBottom:10}} onKeyDown={e=>e.key==="Enter"&&(adminPass===ADMIN_PASS?setAdminUnlocked(true):showToast("❌ Wrong password"))}/>
+          <button className="btn btn-gold btn-full" onClick={()=>adminPass===ADMIN_PASS?setAdminUnlocked(true):showToast("❌ Wrong password")}>UNLOCK PANEL</button>
+          <div style={{fontSize:11,color:"var(--muted)",textAlign:"center",marginTop:10,letterSpacing:1}}>Demo: admin123</div>
+        </div>
+      </div>
+    );
+    return (
+      <div>
+        <div className="sec-title">Admin Panel</div>
+        <div className="overview-grid">
+          {[["128","PLAYERS"],["₹12,400","PRIZES PAID"],["₹3,200","REVENUE"],[tournaments.filter(t=>t.status==="open").length,"OPEN MATCHES"]].map(([v,l])=>(
+            <div className="ov-item" key={l}><div className="ov-v">{v}</div><div className="ov-l">{l}</div></div>
+          ))}
+        </div>
+        <div className="admin-card">
+          <div className="admin-card-title">Create Tournament</div>
+          <label className="field-label">Tournament Name</label>
+          <input className="field-input" placeholder="e.g. Night Warriors Cup" value={newT.name} onChange={e=>setNewT(p=>({...p,name:e.target.value}))}/>
+          <div className="field-row">
+            <div className="field-group"><label className="field-label">Entry Fee (₹)</label><input className="field-input" type="number" placeholder="50" value={newT.entry} onChange={e=>setNewT(p=>({...p,entry:e.target.value}))}/></div>
+            <div className="field-group"><label className="field-label">Prize (₹)</label><input className="field-input" type="number" placeholder="400" value={newT.prize} onChange={e=>setNewT(p=>({...p,prize:e.target.value}))}/></div>
+          </div>
+          <div className="field-row">
+            <div className="field-group"><label className="field-label">Slots</label><input className="field-input" type="number" placeholder="12" value={newT.slots} onChange={e=>setNewT(p=>({...p,slots:e.target.value}))}/></div>
+            <div className="field-group"><label className="field-label">Date</label><input className="field-input" type="date" value={newT.date} onChange={e=>setNewT(p=>({...p,date:e.target.value}))}/></div>
+          </div>
+          <div className="field-row" style={{marginBottom:14}}>
+            <div className="field-group"><label className="field-label">Map</label><select className="field-input" style={{marginBottom:0}} value={newT.map} onChange={e=>setNewT(p=>({...p,map:e.target.value}))}>{["Bermuda","Purgatory","Kalahari","Alpine"].map(m=><option key={m}>{m}</option>)}</select></div>
+            <div className="field-group"><label className="field-label">Mode</label><select className="field-input" style={{marginBottom:0}} value={newT.mode} onChange={e=>setNewT(p=>({...p,mode:e.target.value}))}>{["SQUAD","DUO","SOLO"].map(m=><option key={m}>{m}</option>)}</select></div>
+          </div>
+          <button className="btn btn-gold btn-full" onClick={createTournament}>CREATE TOURNAMENT</button>
+        </div>
+        <div className="admin-card">
+          <div className="admin-card-title">Manage Tournaments</div>
+          <div style={{overflowX:"auto"}}>
+            <table className="admin-table">
+              <thead><tr><th>NAME</th><th>ENTRY</th><th>SLOTS</th><th>STATUS</th><th>ACT</th></tr></thead>
+              <tbody>
+                {tournaments.map(t=>(
+                  <tr key={t.id}>
+                    <td style={{color:"var(--text)",fontWeight:600}}>{t.name}</td>
+                    <td>₹{t.entry}</td><td>{t.filled}/{t.slots}</td>
+                    <td><span className={`status-badge sb-${t.status}`} style={{fontSize:9,padding:"2px 8px"}}>{t.status.toUpperCase()}</span></td>
+                    <td><button className="btn btn-danger" style={{fontSize:10,padding:"4px 10px",borderRadius:6}} onClick={()=>{setTournaments(p=>p.filter(x=>x.id!==t.id));showToast("🗑️ Deleted");}}>DEL</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <button className="btn btn-ghost btn-full" style={{padding:13}} onClick={()=>{setAdminUnlocked(false);setAdminPass("");showToast("Logged out");}}>🔒 LOGOUT</button>
+      </div>
+    );
+  };
+
+  const JoinModal = () => {
+    const t = modal.t;
+    return (
+      <div className="overlay">
+        <div className="modal">
+          <div className="modal-title">CONFIRM ENTRY</div>
+          <div className="modal-row"><span className="modal-row-label">TOURNAMENT</span><span className="modal-row-val">{t.name}</span></div>
+          <div className="modal-row"><span className="modal-row-label">MAP / MODE</span><span className="modal-row-val">{t.map} · {t.mode}</span></div>
+          <div className="modal-row"><span className="modal-row-label">DATE</span><span className="modal-row-val">{t.date}</span></div>
+          <div className="modal-row"><span className="modal-row-label">ENTRY FEE</span><span className="modal-row-val gold">₹{t.entry}</span></div>
+          <div className="modal-row"><span className="modal-row-label">WINNER PRIZE</span><span className="modal-row-val gold" style={{fontSize:22}}>₹{t.prize}</span></div>
+          <div className="modal-row"><span className="modal-row-label">YOUR WALLET</span><span className="modal-row-val green">₹{wallet}</span></div>
+          <div style={{fontSize:11,color:"var(--muted)",marginBottom:4,lineHeight:1.6}}>Room ID & password shared 30 min before match via notification.</div>
+          <div className="modal-actions">
+            <button className="btn btn-ghost" onClick={()=>setModal(null)}>CANCEL</button>
+            <button className="btn btn-gold" onClick={confirmJoin}>PAY ₹{t.entry}</button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const TopupModal = () => (
+    <div className="overlay">
+      <div className="modal">
+        <div className="modal-title">ADD MONEY</div>
+        {modal.needed&&<div className="warn-box">⚠️ Need at least ₹{modal.needed} to join</div>}
+        <label className="field-label">SELECT AMOUNT</label>
+        <div className="amounts">
+          {[50,100,200,500,1000].map(a=><div key={a} className={`amt ${topupAmt===a?"sel":""}`} onClick={()=>setTopupAmt(a)}>₹{a}</div>)}
+        </div>
+        <label className="field-label">PAYMENT METHOD</label>
+        <div className="pay-grid">
+          {[["upi","📲","UPI / QR Code","Google Pay · PhonePe · Paytm"],["bank","🏦","Bank Transfer","NEFT / IMPS / RTGS"],["crypto","₿","Cryptocurrency","USDT · BTC · ETH"]].map(([id,icon,name,desc])=>(
+            <div key={id} className={`pay-item ${payMethod===id?"sel":""}`} onClick={()=>setPayMethod(id)}>
+              <div className="pay-icon">{icon}</div>
+              <div><div className="pay-name">{name}</div><div className="pay-desc">{desc}</div></div>
+              <div className="pay-check">{payMethod===id&&<span style={{fontSize:10,color:"#06080c"}}>✓</span>}</div>
+            </div>
+          ))}
+        </div>
+        <div className="modal-actions">
+          <button className="btn btn-ghost" onClick={()=>setModal(null)}>CANCEL</button>
+          <button className="btn btn-gold" onClick={()=>{setWallet(w=>w+topupAmt);setModal(null);showToast(`✅ ₹${topupAmt} added!`);}}>PAY ₹{topupAmt}</button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <style>{CSS}</style>
+      <div className="app">
+        <div className="bg-canvas"/><div className="bg-grid"/>
+        <div className="header">
+          <div className="header-inner">
+            <div className="logo-wrap">
+              <div className="logo-icon">⚔️</div>
+              <div><div className="logo-text">FF ARENA</div><div className="logo-sub">FREE FIRE TOURNAMENTS</div></div>
+            </div>
+            <div className="wallet-pill" onClick={()=>setModal({type:"topup"})}>
+              <div className="wallet-dot"/><div className="wallet-amt">₹{wallet}</div>
+            </div>
+          </div>
+        </div>
+        <div className="scroll">
+          {tab==="home"&&<HomePage/>}
+          {tab==="leaderboard"&&<LeaderboardPage/>}
+          {tab==="matches"&&<MatchesPage/>}
+          {tab==="referral"&&<ReferralPage/>}
+          {tab==="about"&&<AboutPage/>}
+          {tab==="admin"&&<AdminPage/>}
+        </div>
+        <div className="nav">
+          <div className="nav-inner">
+            {nav.map(n=>(
+              <button key={n.id} className={`nav-btn ${tab===n.id?"active":""}`} onClick={()=>setTab(n.id)}>
+                <span className="nav-icon">{n.icon}</span>{n.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {modal?.type==="join"&&<JoinModal/>}
+        {modal?.type==="topup"&&<TopupModal/>}
+        {toast&&<div className="toast">{toast}</div>}
+      </div>
+    </>
+  );
+}
